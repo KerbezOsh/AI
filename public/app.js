@@ -45,7 +45,7 @@ const PLANS_FALLBACK = {
 
 // Настройки интерфейса живут на устройстве: тема, размер текста, поведение.
 const UI_KEY = 'photonn.ui';
-const UI_DEFAULT = { theme: 'dark', size: 'md', enterSend: true, modelTag: true, compact: false, deep: false, answerStyle: 'normal' };
+const UI_DEFAULT = { theme: 'dark', size: 'md', enterSend: true, modelTag: true, compact: false, ambientMotion: true, deep: false, answerStyle: 'normal' };
 const ui = Object.assign({}, UI_DEFAULT, (() => {
   try { return JSON.parse(localStorage.getItem(UI_KEY) || '{}'); } catch (e) { return {}; }
 })());
@@ -62,6 +62,7 @@ function applyUi() {
   document.documentElement.dataset.size = ui.size || 'md';
   document.body.classList.toggle('compact', Boolean(ui.compact));
   document.body.classList.toggle('hide-model-tag', !ui.modelTag);
+  document.body.classList.toggle('background-static', ui.ambientMotion === false);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f6f7fa' : '#0a0b0e');
   renderSettingsState();
@@ -77,6 +78,7 @@ function renderSettingsState() {
   if ($('optEnter')) $('optEnter').checked = Boolean(ui.enterSend);
   if ($('optModelTag')) $('optModelTag').checked = Boolean(ui.modelTag);
   if ($('optCompact')) $('optCompact').checked = Boolean(ui.compact);
+  if ($('optAmbient')) $('optAmbient').checked = ui.ambientMotion !== false;
 }
 
 function openSettings() {
@@ -3091,6 +3093,7 @@ on('mNew', () => newChat(false));
   tap('optEnter', 'change', (e) => { ui.enterSend = e.target.checked; saveUi(); });
   tap('optModelTag', 'change', (e) => { ui.modelTag = e.target.checked; saveUi(); applyUi(); });
   tap('optCompact', 'change', (e) => { ui.compact = e.target.checked; saveUi(); applyUi(); });
+  tap('optAmbient', 'change', (e) => { ui.ambientMotion = e.target.checked; saveUi(); applyUi(); });
   on('settingsReset', () => { Object.assign(ui, UI_DEFAULT); saveUi(); applyUi(); toast('Настройки сброшены'); });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -3177,6 +3180,7 @@ const I18N = {
   en: { newChat: 'New chat', history: 'History', settings: 'Settings', export: 'Export chats', ask: 'Ask photonnAI or “draw …”', settingsTitle: 'Settings', settingsSub: 'Stored on this device', theme: 'Theme', dark: 'Dark', light: 'Light', system: 'As system', fontSize: 'Text size', sm: 'Small', md: 'Normal', lg: 'Large', ansStyle: 'Answer style', normal: 'Normal', brief: 'Brief', detailed: 'Detailed', beginner: 'Beginner', expert: 'Expert', behavior: 'Behavior', reset: 'Reset', done: 'Done', q1: 'Simplify', q2: 'Give example', q3: 'Step by step', q4: 'Summary', q5: 'Pitfalls', camera: 'Camera', web: 'Web search', deep: 'Thinking', agent: 'Agent', image: 'Picture', welcome: 'What shall we start with?', w1: 'Write text', w2: 'Break down task', w3: 'Explain code', w4: 'Compare & decide' }
 };
 Object.assign(I18N.ru, {
+  ambientMotion: 'Анимация фона', ambientMotionHelp: 'Выключи, чтобы поставить движение света на паузу',
   searchChats: 'Поиск по чатам', dataCommunity: 'Данные и сообщество', import: 'Импорт чатов',
   tools: 'Инструменты', createImage: 'Создание картинки', imageFormatVariant: 'Формат и вариант',
   format: 'Формат', variant: 'Вариант', square: '1:1 — квадрат', landscape: '16:9 — альбом', portrait: '9:16 — портрет',
@@ -3184,6 +3188,7 @@ Object.assign(I18N.ru, {
   historyLabel: 'История чатов', messageLabel: 'Сообщение photonnAI'
 });
 Object.assign(I18N.en, {
+  ambientMotion: 'Animated background', ambientMotionHelp: 'Turn off to pause the moving light',
   searchChats: 'Search chats', dataCommunity: 'Data and community', import: 'Import chats',
   tools: 'Tools', createImage: 'Create an image', imageFormatVariant: 'Format and variation',
   format: 'Format', variant: 'Variation', square: '1:1 — square', landscape: '16:9 — landscape', portrait: '9:16 — portrait',

@@ -1605,6 +1605,50 @@ html[data-theme='light'] .welcome-card--image .wcard-ico { color: #417a62; }
   .composer-hint { margin-top: 2px; }
   .messages, .stage.empty .messages { padding-top: 12px; padding-bottom: 8px; }
 }
+/* Two decorative layers sit behind the workspace, without intercepting input. */
+:root {
+  --ambient-violet: rgba(166, 132, 244, .18);
+  --ambient-blue: rgba(99, 144, 221, .13);
+  --ambient-mint: rgba(108, 175, 158, .09);
+}
+html[data-theme='light'] {
+  --ambient-violet: rgba(145, 112, 210, .085);
+  --ambient-blue: rgba(94, 151, 211, .07);
+  --ambient-mint: rgba(94, 166, 144, .055);
+}
+.main { position: relative; isolation: isolate; }
+.main::before, .main::after {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: no-repeat;
+}
+.main::before {
+  background-image:
+    radial-gradient(ellipse 46% 42% at 18% 22%, var(--ambient-violet), transparent 72%),
+    radial-gradient(ellipse 42% 45% at 84% 78%, var(--ambient-blue), transparent 72%);
+}
+.main::after {
+  background-image:
+    radial-gradient(ellipse 38% 38% at 84% 18%, var(--ambient-violet), transparent 72%),
+    radial-gradient(ellipse 42% 42% at 12% 84%, var(--ambient-mint), transparent 72%);
+}
+@keyframes ambient-drift {
+  0% { transform: translate3d(-3%, -2%, 0) scale(1); }
+  50% { transform: translate3d(2%, 3%, 0) scale(1.04); }
+  100% { transform: translate3d(4%, -1%, 0) scale(1.02); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main::before { animation: ambient-drift 32s ease-in-out -8s infinite alternate; }
+  .main::after { animation: ambient-drift 44s ease-in-out -22s infinite alternate-reverse; }
+}
+.background-static .main::before, .background-static .main::after { animation-play-state: paused; }
+@media (max-width: 700px) {
+  .main::after { display: none; }
+}
+
 /* Short, consistent motion; redrawing conversation history does not replay it. */
 :root {
   --motion-fast: 160ms;

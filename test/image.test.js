@@ -38,7 +38,7 @@ function appHarness(key, replies) {
     save: async (name, value) => { saved[name] = value; }
   };
   const sandbox = {
-    require: (name) => name === './store' ? store : realRequire(name),
+    require: (name) => name === './store' ? store : name === 'fs' ? Object.assign({}, fs, { existsSync: (file) => String(file).endsWith('.env') ? false : fs.existsSync(file) }) : realRequire(name),
     module: { exports: {} }, __dirname: path.dirname(filename),
     process: { env: {} }, Buffer, URL, URLSearchParams, AbortController, AbortSignal,
     setTimeout, clearTimeout, console: { warn() {}, error() {}, log() {} },
@@ -70,7 +70,9 @@ test('image API: screenshot request uses faithful translation with enhancement d
   const r = await app.post('/api/image', { prompt: fields, seed: 123 });
   assert.equal(r.status, 200);
   assert.equal(r.body.effectivePrompt, 'A landscape with beautiful fields.');
-  assert.equal(app.calls[0].payload.chat_template_kwargs.thinking, false);
+  assert.equal(app.calls[0].payload.reasoning_effort, 'low');
+  assert.equal(app.calls[0].payload.chat_template_kwargs, undefined);
+  assert.ok(app.calls[0].payload.max_tokens >= 2048);
   for (const url of r.body.urls) {
     const u = new URL(url);
     assert.equal(decodeURIComponent(u.pathname).includes(r.body.effectivePrompt), true);
@@ -127,7 +129,7 @@ test('browser generation: displayed bytes are saved instead of a generator URL',
   const state = { currentId: 'image-test', messages: [{ role: 'user', content: fields }] };
   const node = () => ({ appendChild() {}, querySelector() { return { textContent: '' }; }, remove() {}, parentNode: null });
   const sandbox = {
-    module: { exports: {} }, state, uiLang: 'ru', AbortController, DOMException, setTimeout, clearTimeout, readImageOptions: () => ({aspect:'square'}),
+    module: { exports: {} }, state, uiLang: 'ru', AbortController, DOMException, setTimeout, clearTimeout, readImageOptions: () => ({aspect:'square'}), setSessionStatus() {},
     FileReader: class {
       readAsDataURL(blob) { blob.arrayBuffer().then((b) => { this.result = 'data:' + blob.type + ';base64,' + Buffer.from(b).toString('base64'); this.onload(); }); }
     },

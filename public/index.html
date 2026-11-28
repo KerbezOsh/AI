@@ -28,7 +28,7 @@
 <link rel='apple-touch-icon' href='/icon-192.png'>
 <meta name='apple-mobile-web-app-capable' content='yes'>
 <meta name='apple-mobile-web-app-title' content='photonnAI'>
-<link rel='stylesheet' href='/style.css?v=47'>
+<link rel='stylesheet' href='/style.css?v=48'>
 <script>
   // Тему ставим до первой отрисовки, иначе при светлой теме экран мигает чёрным.
   try {
@@ -44,7 +44,7 @@
 <body>
 <div class='app' id='app'>
   <nav class='rail' aria-label='Навигация'>
-    <button class='rail-btn' id='toggleSidebar' title='История чатов' aria-label='История чатов'>
+      <button class='rail-btn' id='toggleSidebar' title='История чатов' aria-label='История чатов' aria-controls='sidebar' data-i18n-title='historyLabel' data-i18n-aria='historyLabel'>
       <svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'><path d='M4 6h16M4 12h16M4 18h11'/></svg>
     </button>
     <button class='rail-btn' id='newChatRail' title='Новый чат' aria-label='Новый чат'>
@@ -69,14 +69,23 @@
       <button class='rail-btn drawer-close' id='drawerClose' title='Закрыть' aria-label='Закрыть'>✕</button>
     </div>
     <button class='new-chat' id='newChat' data-i18n='newChat'>Новый чат</button>
+    <button class='sidebar-search' id='sidebarSearch' type='button' aria-label='Поиск по чатам' aria-keyshortcuts='Control+K' data-i18n-aria='searchChats'>
+      <svg width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' aria-hidden='true'><circle cx='10.5' cy='10.5' r='6.5'/><path d='m16 16 4 4'/></svg>
+      <span data-i18n='searchChats'>Поиск по чатам</span><kbd>Ctrl K</kbd>
+    </button>
     <div class='list-label' data-i18n='history'>История</div>
     <div class='chat-list' id='chatList'></div>
     <div class='sidebar-foot'>
       <button class='side-settings' id='sideSettings'><span class='ico'>⚙</span> <span data-i18n='settings'>Настройки</span></button>
-      <button class='side-settings' id='exportChats'><span class='ico'>⇩</span> <span data-i18n='export'>Экспорт чатов</span></button>
-      <button class='side-settings' id='importChats' type='button'><span class='ico'>⇧</span> <span>Импорт чатов</span></button>
-      <input type='file' id='importChatsInput' accept='.json,application/json' hidden>
-      <a class='side-settings discord-link' href='https://discord.gg/ffqbEcWG7' target='_blank' rel='noopener'><span class='ico'>◉</span> Discord-канал</a>
+      <details class='sidebar-data'>
+        <summary><span class='ico' aria-hidden='true'>⇅</span><span data-i18n='dataCommunity'>Данные и сообщество</span></summary>
+        <div class='sidebar-data-body'>
+          <button class='side-settings' id='exportChats'><span class='ico'>⇩</span> <span data-i18n='export'>Экспорт чатов</span></button>
+          <button class='side-settings' id='importChats' type='button'><span class='ico'>⇧</span> <span data-i18n='import'>Импорт чатов</span></button>
+          <input type='file' id='importChatsInput' accept='.json,application/json' hidden>
+          <a class='side-settings discord-link' href='https://discord.gg/ffqbEcWG7' target='_blank' rel='noopener'><span class='ico'>◉</span> Discord-канал</a>
+        </div>
+      </details>
       <button class='side-settings' id='langBtn'><span class='ico'>🌐</span> <span id='langLabel'>EN</span></button>
       <div class='offer-banner hidden' id='offerBanner'><span class='ico'>🎁</span><span id='offerText'></span><button class='mini' id='offerOpen' type='button'>Открыть</button></div>
       <div class='key-state' id='learnState'>Оценок: 0 · фактов: 0</div>
@@ -252,13 +261,14 @@
 
   <main class='main'>
     <header class='topbar'>
-      <button class='tb-btn mobile-only' id='mMenu' title='История чатов' aria-label='История чатов'>
+      <button class='tb-btn mobile-only' id='mMenu' title='История чатов' aria-label='История чатов' aria-controls='sidebar' data-i18n-title='historyLabel' data-i18n-aria='historyLabel'>
         <svg width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'><path d='M4 6h16M4 12h16M4 18h11'/></svg>
       </button>
       <button class='tb-btn mobile-only' id='mNew' title='Новый чат' aria-label='Новый чат'>
         <svg width='19' height='19' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' stroke-linecap='round'><path d='M12 5v14M5 12h14'/></svg>
       </button>
       <div class='crumb' id='crumb'><b>Новый чат</b></div>
+      <span class='session-status' id='sessionStatus' role='status' aria-live='polite'>Готов к работе</span>
       <div class='topbar-right'>
         <a class='pill discord' href='https://discord.gg/ffqbEcWG7' target='_blank' rel='noopener' title='Discord-канал photonnAI'>
           <svg width='15' height='15' viewBox='0 0 24 24' fill='currentColor' aria-hidden='true'><path d='M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.2.4a14.7 14.7 0 0 1 4.3 2.2 14 14 0 0 0-12.9 0A14.7 14.7 0 0 1 10.9 3.4L10.6 3a19.8 19.8 0 0 0-4.9 1.4C2.5 9.1 1.7 13.7 2.1 18.2a19.9 19.9 0 0 0 6 3l.7-1.1a12 12 0 0 1-1.9-.9l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4a12 12 0 0 1-1.9.9l.7 1.1a19.9 19.9 0 0 0 6-3c.5-5.2-.7-9.8-3.6-13.8zM8.9 15.4c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4zm6.2 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4z'/></svg>
@@ -305,16 +315,16 @@
           <input type='file' id='fileInput' accept='image/png,image/jpeg,image/webp' hidden>
           <input type='file' id='anyFileInput' accept='.txt,.md,.markdown,.csv,.json,.js,.ts,.css,.html,.py,.java,.sql,.log,.xml,.yml,.yaml,text/plain,text/markdown,application/json' hidden>
           <input type='file' id='cameraInput' accept='image/*' capture='environment' hidden>
-          <textarea id='input' rows='1' maxlength='200000' placeholder='Спросить photonnAI' data-i18n-ph='ask'></textarea>
+          <textarea id='input' rows='1' maxlength='200000' placeholder='Спросить photonnAI' data-i18n-ph='ask' aria-label='Сообщение photonnAI' data-i18n-aria='messageLabel'></textarea>
           <div class='tier-wrap'>
             <button class='tier-btn' id='tierBtn' aria-haspopup='true' aria-expanded='false' title='Модель: Pro, Flash или Reasoning'>
               <span id='tierLabel'>Pro</span>
               <svg class='chev' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>
             </button>
             <div class='tier-menu hidden' id='tierSelect' role='menu'>
-              <button data-mode='reasoning' role='menuitem'><span>Reasoning</span> <small>думает дольше</small></button>
-              <button data-mode='pro' role='menuitem'><span>Pro</span> <small>максимум</small></button>
-              <button data-mode='flash' role='menuitem'><span>Flash</span> <small>быстро</small></button>
+              <button data-mode='flash' role='menuitem'><span>Flash</span> <small>Быстрые ответы</small></button>
+              <button data-mode='pro' role='menuitem'><span>Pro</span> <small>Сложные задачи</small></button>
+              <button data-mode='reasoning' role='menuitem'><span>Reasoning</span> <small>Глубокий разбор</small></button>
             </div>
           </div>
           <button class='tool' id='btnMic' title='Голосовой ввод' aria-label='Голосовой ввод'>
@@ -323,9 +333,15 @@
           <button class='send' id='send' title='Отправить' aria-label='Отправить'>
             <svg width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 19V5M6 11l6-6 6 6'/></svg>
           </button>
-          <button class='stop' id='stop' hidden title='Остановить'>■</button>
+          <button class='stop' id='stop' hidden title='Остановить' aria-label='Остановить генерацию'>■</button>
         </div>
-        <div class='quick-chips' id='quickChips'>
+        <details class='composer-options' id='composerOptions'>
+          <summary>
+            <span class='composer-options-label'><svg width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7' stroke-linecap='round' aria-hidden='true'><path d='M4 7h7m4 0h5M4 17h3m4 0h9'/><circle cx='13' cy='7' r='2'/><circle cx='9' cy='17' r='2'/></svg><span data-i18n='tools'>Инструменты</span></span>
+            <span class='composer-options-hint' id='composerOptionsHint'>Поиск, файлы и картинки</span>
+          </summary>
+          <div class='composer-options-body'>
+        <div class='quick-chips' id='quickChips' aria-label='Помощь с ответом'>
           <button class='chip quick' data-prompt='Объясни проще: ' data-i18n='q1'>Объясни проще</button>
           <button class='chip quick' data-prompt='Дай конкретный пример: ' data-i18n='q2'>Дай пример</button>
           <button class='chip quick' data-prompt='Разбери по шагам: ' data-i18n='q3'>По шагам</button>
@@ -333,19 +349,22 @@
           <button class='chip quick' data-prompt='Какие бывают ошибки и как их избежать? ' data-i18n='q5'>Ошибки</button>
         </div>
         <details class='image-settings' id='imageSettings'>
-          <summary>Параметры картинки</summary>
+          <summary><span data-i18n='createImage'>Создание картинки</span><span class='image-settings-caption' data-i18n='imageFormatVariant'>Формат и вариант</span></summary>
           <div class='image-settings-row'>
-            <label>Формат <select id='imageAspect'><option value='square'>1:1 — квадрат</option><option value='landscape'>16:9 — альбом</option><option value='portrait'>9:16 — портрет</option></select></label>
-            <label>Seed <input id='imageSeed' type='text' inputmode='numeric' maxlength='6' placeholder='Случайный' aria-label='Seed картинки от 0 до 999999'></label>
+            <label><span data-i18n='format'>Формат</span><select id='imageAspect'><option value='square' data-i18n='square'>1:1 — квадрат</option><option value='landscape' data-i18n='landscape'>16:9 — альбом</option><option value='portrait' data-i18n='portrait'>9:16 — портрет</option></select></label>
+            <label><span data-i18n='variant'>Вариант</span><input id='imageSeed' type='text' inputmode='numeric' maxlength='6' placeholder='Случайный' data-i18n-ph='random' title='Seed от 0 до 999999. Оставь пустым для нового варианта.' aria-label='Seed картинки от 0 до 999999'></label>
           </div>
+          <p class='image-settings-note' data-i18n='imageSeedHelp'>Пустое значение — новый вариант при каждом запросе.</p>
         </details>
-        <div class='draft-status' id='draftStatus' role='status' aria-live='polite'></div>
         <div class='composer-extras'>
           <button class='chip' id='btnCamera' title='Сфотографировать и отправить'>📷 <span data-i18n='camera'>Камера</span></button>
           <button class='chip' id='btnWeb' title='Веб-поиск: модель найдёт свежие данные'>🌐 <span data-i18n='web'>Веб-поиск</span></button>
           <button class='chip' id='btnDeep' title='Глубокое размышление: максимум рассуждений'>🧠 <span data-i18n='deep'>Размышления</span></button>
           <button class='chip' id='btnAgent' title='Агент: доступ к файлам на компьютере'>🖥 <span data-i18n='agent'>Агент</span></button>
         </div>
+          </div>
+        </details>
+        <div class='draft-status' id='draftStatus' role='status' aria-live='polite'></div>
         <div class='composer-hint'><button class='plan-meter' id='planMeter' type='button' title='Тариф и дневной лимит'>Free · 0 / 18</button><span class='hint-dot'>·</span>photonnAI может ошибаться. Проверяйте важные факты.</div>
       </div>
     </div>
@@ -373,7 +392,7 @@
 (function () {
   if ('caches' in window) {
     caches.keys().then(function (ks) {
-      ks.forEach(function (k) { if (k.indexOf('photonn-v45') !== 0) caches.delete(k); });
+      ks.forEach(function (k) { if (k.indexOf('photonn-v') === 0 && k !== 'photonn-v48') caches.delete(k); });
     }).catch(function () {});
   }
   if ('serviceWorker' in navigator) {
@@ -383,8 +402,8 @@
   }
 })();
 </script>
-<script src='/drafts.js?v=47'></script>
-<script src='/workspace.js?v=47'></script>
-<script src='/app.js?v=47'></script>
+<script src='/drafts.js?v=48'></script>
+<script src='/workspace.js?v=48'></script>
+<script src='/app.js?v=48'></script>
 </body>
 </html>

@@ -160,7 +160,7 @@ function addImageTools(bubble, msg) {
       $('input').value = wantsImage(prompt) ? prompt : (uiLang === 'en' ? 'Draw: ' : 'Нарисуй: ') + prompt;
       if ($('imageAspect')) $('imageAspect').value = params.aspect || 'square';
       if ($('imageSeed')) $('imageSeed').value = params.seed ?? '';
-      if ($('imageSettings')) $('imageSettings').open = true;
+      revealImageSettings();
       resizeInput(); scheduleComposerDraft(); $('input').focus();
     };
     details.appendChild(use);
@@ -242,7 +242,12 @@ function initWorkspaceTools() {
   const importButton = $('importChats');
   if (importButton) importButton.onclick = () => $('importChatsInput').click();
   if ($('importChatsInput')) $('importChatsInput').addEventListener('change', (e) => importChatsFile(e.target.files[0]));
+  document.body.classList.toggle('sidebar-collapsed', Boolean(ui.sidebarCollapsed));
+  syncHistoryPanel();
+  window.matchMedia('(min-width: 1100px)').addEventListener('change', syncHistoryPanel);
+  if ($('sidebarSearch')) $('sidebarSearch').setAttribute('aria-keyshortcuts', 'Control+K Meta+K');
   $('input').addEventListener('input', scheduleComposerDraft);
+  $('input').addEventListener('input', syncComposerTools);
   $('input').addEventListener('blur', () => saveComposerDraft());
   window.addEventListener('pagehide', () => { saveComposerDraft(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveComposerDraft(); });
@@ -250,4 +255,91 @@ function initWorkspaceTools() {
     $('imageAspect').value = ui.imageAspect || 'square';
     $('imageAspect').onchange = () => { ui.imageAspect = $('imageAspect').value; saveUi(); };
   }
+}
+
+function modelDisplayName(model) {
+  const id = String(model || '').split('/').pop();
+  if (!id) return '';
+  return id.replace(/-\d+b(?:-a\d+b)?$/i, '').split('-').map((part) => {
+    if (/^minimax$/i.test(part)) return 'MiniMax';
+    if (/^[mqv]\d/i.test(part)) return part.toUpperCase();
+    return part.charAt(0).toUpperCase() + part.slice(1);
+  }).join(' ');
+}
+
+function modelTagText(tier, model, fallback) {
+  return [tierLabel(tier || 'pro'), modelDisplayName(model), fallback ? (uiLang === 'en' ? 'backup' : 'резерв') : ''].filter(Boolean).join(' · ');
+}
+
+function setSessionStatus(stage, text) {
+  const node = $('sessionStatus');
+  if (!node) return;
+  const labels = uiLang === 'en'
+    ? { ready: 'Ready', responding: 'Writing a response', thinking: 'Working through the task', generating: 'Creating an image', reviewing: 'Reviewing the answer', error: 'Please try again' }
+    : { ready: 'Готов к работе', responding: 'Готовлю ответ', thinking: 'Разбираю задачу', generating: 'Создаю картинку', reviewing: 'Проверяю ответ', error: 'Попробуй ещё раз' };
+  node.dataset.state = stage;
+  const label = text || labels[stage] || labels.ready;
+  if (node.textContent !== label) node.textContent = label;
+}
+
+function showQualityStatus(bubble, quality) {
+  if (!quality || typeof quality !== 'object') return;
+  let note = bubble.querySelector('.quality-note');
+  if (!note) { note = el('div', 'quality-note'); note.setAttribute('role', 'status'); bubble.appendChild(note); }
+  const reviewing = quality.stage === 'reviewing';
+  if (reviewing) {
+    note.textContent = uiLang === 'en' ? 'Additional review…' : 'Дополнительная проверка…';
+    setSessionStatus('reviewing');
+  } else if (quality.stage === 'done') {
+    if (quality.truncated) note.textContent = uiLang === 'en' ? 'The model reached its answer limit' : 'Достигнут лимит ответа модели';
+    else if (quality.issues > 0) note.textContent = uiLang === 'en' ? 'Limited checks found possible issues' : 'Ограниченная проверка нашла возможные ошибки';
+    else if (quality.reviewed) note.textContent = quality.revised
+      ? (uiLang === 'en' ? 'Answer refined after review' : 'Ответ уточнён после проверки')
+      : (uiLang === 'en' ? 'Additional review completed' : 'Дополнительная проверка завершена');
+    else if (quality.outcome) note.textContent = uiLang === 'en' ? 'Original answer kept; additional review was not completed' : 'Исходный ответ сохранён; дополнительная проверка не завершена';
+    else if (quality.checks > 0) note.textContent = uiLang === 'en' ? 'Basic checks completed' : 'Выполнены базовые проверки';
+    else { note.remove(); return; }
+    note.title = Array.isArray(quality.warnings) ? quality.warnings.join('; ') : '';
+  } else { note.remove(); }
+}
+
+function toggleHistoryPanel() {
+  if (window.matchMedia('(min-width: 1100px)').matches) {
+    document.body.classList.toggle('sidebar-collapsed');
+    ui.sidebarCollapsed = document.body.classList.contains('sidebar-collapsed');
+    saveUi();
+  } else document.body.classList.toggle('side-open');
+  syncHistoryPanel();
+}
+
+function syncHistoryPanel() {
+  const desktop = window.matchMedia('(min-width: 1100px)').matches;
+  const expanded = desktop ? !document.body.classList.contains('sidebar-collapsed') : document.body.classList.contains('side-open');
+  for (const id of ['toggleSidebar', 'mMenu']) {
+    const button = $(id);
+    if (button) button.setAttribute('aria-expanded', String(expanded));
+  }
+}
+
+function closeHistoryPanel() {
+  document.body.classList.remove('side-open');
+  syncHistoryPanel();
+}
+
+function revealImageSettings() {
+  if ($('composerOptions')) $('composerOptions').open = true;
+  if ($('imageSettings')) $('imageSettings').open = true;
+}
+
+function syncComposerTools() {
+  const imageIntent = wantsImage($('input').value) && !state.pendingImage && !state.pendingFile;
+  if (imageIntent) revealImageSettings();
+  const hint = document.querySelector('.composer-options-hint');
+  if (!hint) return;
+  const options = [];
+  if (state.webSearch) options.push(uiLang === 'en' ? 'Web search on' : 'Поиск включён');
+  if (state.deepMode) options.push('Reasoning');
+  if (agent.on) options.push(uiLang === 'en' ? 'Agent on' : 'Агент включён');
+  if (imageIntent) options.push(uiLang === 'en' ? 'Image settings' : 'Параметры картинки');
+  hint.textContent = options.length ? options.join(' · ') : (uiLang === 'en' ? 'Search, reasoning, images' : 'Поиск, разбор, картинки');
 }

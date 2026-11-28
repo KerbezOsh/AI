@@ -808,7 +808,7 @@ function messageNode(msg, question) {
     const det = document.createElement('details');
     det.className = 'think';
     const sum = document.createElement('summary');
-    sum.textContent = 'Ход мыслей';
+    sum.textContent = uiLang === 'en' ? 'Model analysis' : 'Разбор модели';
     const thinkBody = el('div', 'think-body');
     thinkBody.innerHTML = md(parsed.reasoning);
     bindCodeCopy(thinkBody);
@@ -839,7 +839,10 @@ function messageNode(msg, question) {
   bubble.appendChild(content);
 
   if (msg.role === 'assistant' && parsed.content && !msg.image) {
-    bubble.appendChild(el('div', 'model-tag', tierLabel(displayMsg.tier || 'pro') + (msg.fallback ? ' · резерв' : '')));
+    const tag = el('div', 'model-tag', modelTagText(displayMsg.tier, displayMsg.model, msg.fallback));
+    tag.title = displayMsg.model || '';
+    bubble.appendChild(tag);
+    if (displayMsg.quality) showQualityStatus(bubble, displayMsg.quality);
   }
 
   if (msg.role === 'assistant' && (parsed.content || msg.image)) addActions(bubble, displayMsg, question);
@@ -851,38 +854,40 @@ function messageNode(msg, question) {
 
 function welcomeNode() {
   const w = el('div', 'welcome');
-  const dict = I18N[uiLang] || I18N.ru;
-  w.appendChild(el('h1', null, dict.welcome || 'С чего начнём?'));
-
+  const en = uiLang === 'en';
+  w.appendChild(el('div', 'welcome-kicker', 'PHOTONN AI'));
+  w.appendChild(el('h1', 'welcome-title', en ? 'What shall we work on?' : 'С чего начнём?'));
+  w.appendChild(el('p', 'welcome-sub', en ? 'Ask a question, attach a file or describe an image. Choose a mode to suit your task.' : 'Задай вопрос, приложи файл или опиши картинку. Выбери режим под свою задачу.'));
   if (!state.hasKey) {
-    const p = el('p', 'hint', 'Один раз вставь API-ключ NVIDIA — дальше всё работает само.');
+    const p = el('p', 'hint', en ? 'Connect your NVIDIA API key to enable text responses.' : 'Подключи API-ключ NVIDIA для текстовых ответов.');
     const row = el('div', 'key-row');
     const input = document.createElement('input');
-    input.type = 'password';
-    input.placeholder = 'nvapi-...';
-    input.autocomplete = 'off';
-    input.spellcheck = false;
-    const save = el('button', 'primary', 'Сохранить');
+    input.type = 'password'; input.placeholder = 'nvapi-…'; input.autocomplete = 'off'; input.spellcheck = false;
+    input.setAttribute('aria-label', 'NVIDIA API key');
+    const save = el('button', 'primary', en ? 'Connect' : 'Подключить');
     const status = el('p', 'hint');
+    status.setAttribute('role', 'status');
     save.onclick = () => saveInlineKey(input, status, save);
-    row.append(input, save);
-    w.append(p, row, status);
+    row.append(input, save); w.append(p, row, status);
   }
-
-  const cards = el('div', 'welcome-cards');
-  [
-    ['✎', dict.w1, 'Письмо клиенту о задержке, вежливо и коротко'],
-    ['◇', dict.w2, 'План подготовки к экзамену на 5 дней'],
-    ['⌘', dict.w3, 'Что делает эта функция и где в ней ошибка'],
-    ['🌐', dict.w4, 'Два подхода к задаче: плюсы, минусы, вывод']
-  ].forEach(([ico, title, prompt]) => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'wcard';
-    card.append(el('span', 'wcard-ico', ico), el('b', null, title), el('small', null, prompt));
-    card.onclick = () => usePrompt(prompt);
+  const cards = el('div', 'welcome-cards welcome-grid');
+  const items = en ? [
+    ['⌘', 'Work through code', 'Find a bug and understand the fix', 'Help me debug this code: explain the cause and propose a fix.\n\n'],
+    ['◇', 'Make a plan', 'Turn a goal into concrete steps', 'Help me make a plan.\nGoal: \nDeadline: \nConstraints: '],
+    ['✎', 'Write a draft', 'Find the right words and tone', 'Help me write a text.\nAudience: \nPurpose: \nTone: '],
+    ['▧', 'Create an image', 'Describe a scene and choose its format', 'Draw a peaceful landscape with green fields and warm evening light']
+  ] : [
+    ['⌘', 'Разобрать код', 'Найти ошибку и понять исправление', 'Помоги найти ошибку в коде: объясни причину и предложи исправление.\n\n'],
+    ['◇', 'Составить план', 'Превратить цель в понятные шаги', 'Помоги составить план.\nЦель: \nСрок: \nОграничения: '],
+    ['✎', 'Написать текст', 'Подобрать формулировки и тон', 'Помоги написать текст.\nДля кого: \nЗадача: \nТон: '],
+    ['▧', 'Создать картинку', 'Описать сцену и выбрать формат', 'Нарисуй спокойный пейзаж с зелёными полями и мягким вечерним светом']
+  ];
+  for (const [icon, title, description, prompt] of items) {
+    const card = el('button', 'wcard welcome-card'); card.type = 'button';
+    card.append(el('span', 'wcard-ico', icon), el('b', 'welcome-card-title', title), el('small', 'welcome-card-copy', description));
+    card.onclick = () => { usePrompt(prompt); syncComposerTools(); };
     cards.appendChild(card);
-  });
+  }
   w.appendChild(cards);
   return w;
 }
@@ -895,6 +900,7 @@ function usePrompt(text) {
   resizeInput();
   input.focus();
   input.setSelectionRange(text.length, text.length);
+  syncComposerTools();
 }
 
 function updateCrumb() {
@@ -939,7 +945,7 @@ function appendStreamingMessage(msg) {
   const det = document.createElement('details');
   det.className = 'think hidden';
   const sum = document.createElement('summary');
-  sum.textContent = 'Ход мыслей';
+  sum.textContent = uiLang === 'en' ? 'Model analysis' : 'Разбор модели';
   const thinkBody = el('div', 'think-body streaming');
   det.append(sum, thinkBody);
   let userToggled = false;
@@ -986,19 +992,22 @@ function appendStreamingMessage(msg) {
     msg,
     row,
     setReasoning(text) {
-      if (!text) return;
       msg.reasoning = text;
+      if (!text) { det.classList.add('hidden'); thinkBody.textContent = ''; return; }
       if (typing.parentNode) typing.remove();
       det.classList.remove('hidden');
-      if (!userToggled) det.open = true;
+      if (!userToggled) det.open = false;
+      setSessionStatus('thinking');
       thinkBody.textContent = text;
       scrollIfNear();
     },
+    setQuality(quality) { msg.quality = quality; showQualityStatus(bubble, quality); },
     setModel(tier, model, fallback) {
       msg.tier = tier;
       msg.model = model;
       msg.fallback = Boolean(fallback);
-      tag.textContent = tierLabel(tier || 'pro') + (fallback ? ' · резерв' : '');
+      tag.textContent = modelTagText(tier, model, fallback);
+      tag.title = model || '';
       tag.classList.remove('hidden');
     },
     setSearch(query, found, failed, reason) {
@@ -1014,20 +1023,21 @@ function appendStreamingMessage(msg) {
     noteRetry(n) {
       const note = el('div', 'retry-note');
       note.style.cssText = 'font-size:12px;color:#7d889c;margin:2px 0 5px';
-      note.textContent = 'Модель отказалась отвечать — переспрашиваю другую (попытка ' + n + ')…';
+      note.textContent = 'Повторяю запрос к резервной модели (попытка ' + n + ')…';
       if (typing.parentNode) content.insertBefore(note, typing);
       else content.appendChild(note);
     },
     noteAutoPro() {
       const note = el('div', 'retry-note');
       note.style.cssText = 'font-size:12px;color:#7d889c;margin:2px 0 5px';
-      note.textContent = 'Задача сложная — включил Pro, отвечает флагманская модель.';
+      note.textContent = 'Для этой задачи выбран Pro.';
       if (typing.parentNode) content.insertBefore(note, typing);
       else content.appendChild(note);
     },
     setContent(text) {
       msg.content = text;
       gotContent = Boolean(String(text).trim());
+      if (gotContent && (!msg.quality || msg.quality.stage !== 'reviewing')) setSessionStatus('responding');
       // Как только пошёл ответ, спойлер размышлений сворачивается (если его не открыли вручную).
       if (gotContent && !userToggled) det.open = false;
       if (!raf) raf = requestAnimationFrame(paint);
@@ -1048,7 +1058,7 @@ function appendStreamingMessage(msg) {
       msg.content = parsed.content;
       msg.reasoning = parsed.reasoning;
       content.classList.remove('streaming');
-      content.innerHTML = md(msg.content || (msg.reasoning ? '_Ответа нет — смотри «Ход мыслей»._' : '_Модель не вернула текст ответа._'));
+      content.innerHTML = md(msg.content || (msg.reasoning ? '_Ответа нет — смотри «Разбор модели»._' : '_Модель не вернула текст ответа._'));
       bindCodeCopy(content);
       if (msg.reasoning) {
         det.classList.remove('hidden');
@@ -1057,7 +1067,8 @@ function appendStreamingMessage(msg) {
         bindCodeCopy(thinkBody);
         det.open = false;
       }
-      tag.textContent = tierLabel(msg.tier || 'pro') + (msg.fallback ? ' · резерв' : '');
+      tag.textContent = modelTagText(msg.tier, msg.model, msg.fallback);
+      tag.title = msg.model || '';
       tag.classList.remove('hidden');
       addActions(bubble, msg, lastUserText());
       scrollIfNear();
@@ -1068,6 +1079,8 @@ function appendStreamingMessage(msg) {
 function setStreamingUI(on) {
   state.streaming = on;
   document.body.classList.toggle('is-streaming', on);
+  setSessionStatus(on ? 'responding' : 'ready');
+  $('send').setAttribute('aria-busy', on ? 'true' : 'false');
   $('send').hidden = on;
   $('stop').hidden = !on;
 }
@@ -1145,6 +1158,10 @@ async function streamReply(view, text, opts) {
           if (j.meta.search) msg.search = j.meta.search;
           continue;
         }
+        if (j.status && j.status.quality) {
+          view.setQuality(j.status.quality);
+          continue;
+        }
         if (j.status && j.status.retry) {
           view.noteRetry(j.status.retry);
           continue;
@@ -1158,15 +1175,16 @@ async function streamReply(view, text, opts) {
           // Сервер досочинил текст после потока — заменяем пузырь целиком.
           msg.content = j.final.content || '';
           msg.reasoning = j.final.reasoning || '';
+          if (j.final.quality) view.setQuality(j.final.quality);
           if (Array.isArray(j.final.variants)) { msg.variants = j.final.variants; msg.variantIndex = j.final.variantIndex ?? msg.variants.length; }
-          if (msg.content) view.setContent(msg.content);
-          if (msg.reasoning) view.setReasoning(msg.reasoning);
+          view.setContent(msg.content);
+          view.setReasoning(msg.reasoning);
           continue;
         }
         const d = j.choices && j.choices[0] && j.choices[0].delta;
         if (!d) continue;
-        if (d.reasoning_content) {
-          msg.reasoning += d.reasoning_content;
+        if (d.reasoning_content || d.reasoning) {
+          msg.reasoning += d.reasoning_content || d.reasoning;
           view.setReasoning(msg.reasoning);
         }
         if (d.content) {
@@ -1203,6 +1221,7 @@ async function streamReply(view, text, opts) {
     view.finish();
     await loadChats();
     await refreshAccount();
+    if (view.failed) setSessionStatus('error');
   }
   return msg.content;
 }
@@ -1286,7 +1305,8 @@ function applyAgentUI() {
       : 'мост не подключён';
   }
   const input = $('input');
-  if (input) input.placeholder = agent.on ? 'Задача агенту: что изменить в проекте…' : 'Спросить photonnAI';
+  if (input) input.placeholder = agent.on ? (uiLang === 'en' ? 'Task for the agent: what should change…' : 'Задача агенту: что изменить в проекте…') : I18N[uiLang].ask;
+  syncComposerTools();
 }
 
 async function agentBridge(pathname, body) {
@@ -2297,6 +2317,7 @@ function initTools() {
   $('btnWeb').addEventListener('click', () => {
     state.webSearch = !state.webSearch;
     setToggle('btnWeb', 'webSearch', state.webSearch ? 'Веб-поиск включён' : 'Веб-поиск: модель найдёт свежие данные');
+    syncComposerTools();
   });
   $('btnDeep').addEventListener('click', () => {
     if (!state.isAdmin && ((state.plan && state.plan.id) || 'free') === 'free') {
@@ -2580,6 +2601,7 @@ async function autoImage(prompt, opts) {
     const options = o.imageOptions || readImageOptions();
     const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, ...options }), signal });
     const j = await r.json();
+    setSessionStatus('generating');
     if (!r.ok || !Array.isArray(j.urls) || !j.urls.length) throw new Error(j.error || 'Не удалось подготовить картинку');
     let shown = '';
     const noteText = note.querySelector('.content');
@@ -2766,17 +2788,23 @@ function renderTierSelect() {
     b.classList.toggle('on', b.dataset.mode === mode);
     b.classList.toggle('locked', locked);
     b.setAttribute('aria-disabled', locked ? 'true' : 'false');
+    b.setAttribute('aria-checked', b.dataset.mode === mode ? 'true' : 'false');
+    b.setAttribute('role', 'menuitemradio');
+    const availableModel = state.tierModels[b.dataset.mode === 'flash' ? 'easy' : 'pro'];
+    b.title = availableModel || '';
+
     const hint = b.querySelector('small');
     if (hint) {
-      if (b.dataset.mode === 'flash') hint.textContent = 'быстро';
+      if (b.dataset.mode === 'flash') hint.textContent = uiLang === 'en' ? 'Quick everyday answers' : 'Быстрые ответы на каждый день';
       else if (free) hint.textContent = !state.user ? 'нужен вход' : (trialLeft > 0 ? 'пробно · ' + trialLeft + ' запр.' : 'нужен Pro');
-      else hint.textContent = b.dataset.mode === 'pro' ? 'максимум' : 'думает дольше';
+      else hint.textContent = b.dataset.mode === 'pro' ? (uiLang === 'en' ? 'Code, analysis and complex tasks' : 'Код, анализ и сложные задачи') : (uiLang === 'en' ? 'More time for a careful analysis' : 'Больше времени на разбор');
     }
   });
   const label = $('tierLabel');
   if (label) label.textContent = modeLabel();
   const btn = $('tierBtn');
-  if (btn) btn.classList.toggle('is-free', free);
+  if (btn) { btn.classList.toggle('is-free', free); btn.title = modeLabel() + (state.tierModels[MODES[mode].tier] ? ' · ' + modelDisplayName(state.tierModels[MODES[mode].tier]) : ''); }
+  syncComposerTools();
 }
 
 function applyTierModels(j) {
@@ -2801,7 +2829,7 @@ function addActions(bubble, msg, question) {
   if (!msg.content && !msg.image) return;
   const actions = el('div', 'msg-actions');
   const copy = el('button', 'mini', 'Копировать');
-  copy.onclick = () => { navigator.clipboard.writeText(msg.content); toast('Скопировано'); };
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(msg.content); toast('Скопировано'); } catch (e) { toast('Не удалось скопировать. Выдели текст вручную.'); } };
   actions.appendChild(copy);
 
   const origMsg = msg.__original || msg;
@@ -2908,11 +2936,12 @@ function bind() {
     if (e.key === 'Enter' && !e.shiftKey && ui.enterSend) { e.preventDefault(); send(); }
   });
   tap('input', 'input', resizeInput);
-  on('toggleSidebar', () => document.body.classList.toggle('side-open'));
-on('mMenu', () => document.body.classList.toggle('side-open'));
+  on('toggleSidebar', toggleHistoryPanel);
+  on('sidebarSearch', openPalette);
+on('mMenu', toggleHistoryPanel);
   on('newChatRail', () => newChat(false));
 on('mNew', () => newChat(false));
-  on('drawerClose', () => document.body.classList.remove('side-open'));
+  on('drawerClose', closeHistoryPanel);
   on('railAvatar', () => {
     if (state.user) document.body.classList.add('side-open');
     else $('authModal').classList.remove('hidden');
@@ -2977,8 +3006,8 @@ on('mNew', () => newChat(false));
     if (!e.target.closest('.tier-wrap')) closeTierMenu();
     if (!e.target.closest('.attach-wrap')) closeAttachMenu();
     if (document.body.classList.contains('side-open') &&
-        !e.target.closest('#sidebar') && !e.target.closest('.rail')) {
-      document.body.classList.remove('side-open');
+        !e.target.closest('#sidebar') && !e.target.closest('.rail') && !e.target.closest('#mMenu')) {
+      closeHistoryPanel();
     }
   });
 
@@ -3097,21 +3126,38 @@ async function init() {
   $('input').focus();
 }
 
-init();
-
 // ── Язык интерфейса ───────────────────────────────────────────────
 const I18N = {
   ru: { newChat: 'Новый чат', history: 'История', settings: 'Настройки', export: 'Экспорт чатов', ask: 'Спросить photonnAI или «нарисуй …»', settingsTitle: 'Настройки', settingsSub: 'Сохраняются на этом устройстве', theme: 'Тема', dark: 'Тёмная', light: 'Светлая', system: 'Как в системе', fontSize: 'Размер текста', sm: 'Мелкий', md: 'Обычный', lg: 'Крупный', ansStyle: 'Стиль ответа', normal: 'Обычный', brief: 'Коротко', detailed: 'Подробно', beginner: 'Для новичка', expert: 'Как эксперт', behavior: 'Поведение', reset: 'Сбросить', done: 'Готово', q1: 'Объясни проще', q2: 'Дай пример', q3: 'По шагам', q4: 'Итог', q5: 'Ошибки', camera: 'Камера', web: 'Веб-поиск', deep: 'Размышления', agent: 'Агент', image: 'Картинка', welcome: 'С чего начнём?', w1: 'Написать текст', w2: 'Разобрать задачу', w3: 'Объяснить код', w4: 'Сравнить и решить' },
   en: { newChat: 'New chat', history: 'History', settings: 'Settings', export: 'Export chats', ask: 'Ask photonnAI or “draw …”', settingsTitle: 'Settings', settingsSub: 'Stored on this device', theme: 'Theme', dark: 'Dark', light: 'Light', system: 'As system', fontSize: 'Text size', sm: 'Small', md: 'Normal', lg: 'Large', ansStyle: 'Answer style', normal: 'Normal', brief: 'Brief', detailed: 'Detailed', beginner: 'Beginner', expert: 'Expert', behavior: 'Behavior', reset: 'Reset', done: 'Done', q1: 'Simplify', q2: 'Give example', q3: 'Step by step', q4: 'Summary', q5: 'Pitfalls', camera: 'Camera', web: 'Web search', deep: 'Thinking', agent: 'Agent', image: 'Picture', welcome: 'What shall we start with?', w1: 'Write text', w2: 'Break down task', w3: 'Explain code', w4: 'Compare & decide' }
 };
+Object.assign(I18N.ru, {
+  searchChats: 'Поиск по чатам', dataCommunity: 'Данные и сообщество', import: 'Импорт чатов',
+  tools: 'Инструменты', createImage: 'Создание картинки', imageFormatVariant: 'Формат и вариант',
+  format: 'Формат', variant: 'Вариант', square: '1:1 — квадрат', landscape: '16:9 — альбом', portrait: '9:16 — портрет',
+  random: 'Случайный', imageSeedHelp: 'Пустое значение — новый вариант при каждом запросе.',
+  historyLabel: 'История чатов', messageLabel: 'Сообщение photonnAI'
+});
+Object.assign(I18N.en, {
+  searchChats: 'Search chats', dataCommunity: 'Data and community', import: 'Import chats',
+  tools: 'Tools', createImage: 'Create an image', imageFormatVariant: 'Format and variation',
+  format: 'Format', variant: 'Variation', square: '1:1 — square', landscape: '16:9 — landscape', portrait: '9:16 — portrait',
+  random: 'Random', imageSeedHelp: 'Leave empty for a new variation with each request.',
+  historyLabel: 'Chat history', messageLabel: 'Message photonnAI'
+});
 let uiLang = 'ru';
 function applyLang() {
   const dict = I18N[uiLang] || I18N.ru;
   document.documentElement.lang = uiLang;
   document.querySelectorAll('[data-i18n]').forEach((n) => { const k = n.dataset.i18n; if (dict[k]) n.textContent = dict[k]; });
   document.querySelectorAll('[data-i18n-ph]').forEach((n) => { const k = n.dataset.i18nPh; if (dict[k]) n.placeholder = dict[k]; });
+  document.querySelectorAll('[data-i18n-aria]').forEach((n) => { const k = n.dataset.i18nAria; if (dict[k]) n.setAttribute('aria-label', dict[k]); });
+  document.querySelectorAll('[data-i18n-title]').forEach((n) => { const k = n.dataset.i18nTitle; if (dict[k]) n.title = dict[k]; });
   const lbl = $('langLabel');
   if (lbl) lbl.textContent = uiLang === 'ru' ? 'EN' : 'RU';
+  setSessionStatus(($('sessionStatus') && $('sessionStatus').dataset.state) || 'ready');
+  renderTierSelect();
+  if (agent.on) applyAgentUI();
   if (typeof renderMessages === 'function' && state && Array.isArray(state.messages) && !state.messages.length) renderMessages();
 }
 async function detectLang(geoCountry) {
@@ -3153,3 +3199,5 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
+
+init();

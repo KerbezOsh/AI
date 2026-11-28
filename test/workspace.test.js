@@ -85,6 +85,28 @@ function harness(overrides = {}) {
 
 function plain(value) { return JSON.parse(JSON.stringify(value)); }
 
+test('workspace review status: incomplete review and truncation never claim a completed review', () => {
+  const h = harness();
+  h.elements.sessionStatus = { dataset: {}, textContent: '' };
+  const bubble = { note: null, querySelector() { return this.note; }, appendChild(note) { this.note = note; } };
+  h.api.el = () => ({ textContent: '', setAttribute() {}, remove() { bubble.note = null; } });
+  h.api.showQualityStatus(bubble, { stage: 'reviewing' });
+  assert.equal(h.elements.sessionStatus.dataset.state, 'reviewing');
+  h.api.showQualityStatus(bubble, { stage: 'done', reviewed: false, checks: 0, outcome: 'timeout' });
+  assert.match(bubble.note.textContent, /не завершена/);
+  h.api.showQualityStatus(bubble, { stage: 'done', reviewed: false, checks: 2 });
+  assert.equal(bubble.note.textContent, 'Выполнены базовые проверки');
+  h.api.showQualityStatus(bubble, { stage: 'done', reviewed: true, revised: true });
+  assert.equal(bubble.note.textContent, 'Ответ уточнён после проверки');
+  h.api.showQualityStatus(bubble, { stage: 'done', reviewed: true, truncated: true });
+  assert.match(bubble.note.textContent, /лимит ответа/);
+  h.api.showQualityStatus(bubble, { stage: 'done', reviewed: true, issues: 1, warnings: ['Syntax issue'] });
+  assert.match(bubble.note.textContent, /возможные ошибки/);
+  assert.equal(bubble.note.title, 'Syntax issue');
+  h.api.showQualityStatus(bubble, { stage: 'done', reviewed: false, checks: 0 });
+  assert.equal(bubble.note, null);
+});
+
 test('workspace image options: seed zero and maximum seed are preserved; empty omits seed', () => {
   const h = harness();
   assert.deepEqual(plain(h.api.readImageOptions()), { aspect: 'square' });

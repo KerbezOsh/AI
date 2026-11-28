@@ -82,7 +82,7 @@ function renderSettingsState() {
 function openSettings() {
   renderSettingsState();
   $('settingsModal').classList.remove('hidden');
-  document.body.classList.remove('side-open');
+  closeHistoryPanel();
 }
 
 function closeSettings() {
@@ -712,6 +712,21 @@ function avatar(role) {
   return el('div', 'avatar ' + role, role === 'user' ? 'Я' : 'φ');
 }
 
+function interfaceIcon(name) {
+  const paths = {
+    code: '<path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 3l-4 18"/>',
+    plan: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M8 12h8m-8 4h5"/>',
+    write: '<path d="m15 4 5 5M4 20l5-1L20 8a3.5 3.5 0 0 0-5-5L4 14l-1 7z"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.5"/><path d="m3 16 5-5 5 5 3-3 5 5"/>',
+    arrow: '<path d="M6 18 18 6M6 6h12v12"/>',
+    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
+  };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [key, value] of Object.entries({ width: '20', height: '20', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.65', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(key, value);
+  svg.innerHTML = paths[name] || paths.more;
+  return svg;
+}
+
 // Модель может вернуть рассуждения прямо в тексте — выносим их в отдельный спойлер.
 function splitThinking(content, reasoning) {
   let body = String(content || '');
@@ -855,6 +870,9 @@ function messageNode(msg, question) {
 function welcomeNode() {
   const w = el('div', 'welcome');
   const en = uiLang === 'en';
+  const mark = el('div', 'welcome-mark', 'φ');
+  mark.setAttribute('aria-hidden', 'true');
+  w.appendChild(mark);
   w.appendChild(el('div', 'welcome-kicker', 'PHOTONN AI'));
   w.appendChild(el('h1', 'welcome-title', en ? 'What shall we work on?' : 'С чего начнём?'));
   w.appendChild(el('p', 'welcome-sub', en ? 'Ask a question, attach a file or describe an image. Choose a mode to suit your task.' : 'Задай вопрос, приложи файл или опиши картинку. Выбери режим под свою задачу.'));
@@ -872,19 +890,21 @@ function welcomeNode() {
   }
   const cards = el('div', 'welcome-cards welcome-grid');
   const items = en ? [
-    ['⌘', 'Work through code', 'Find a bug and understand the fix', 'Help me debug this code: explain the cause and propose a fix.\n\n'],
-    ['◇', 'Make a plan', 'Turn a goal into concrete steps', 'Help me make a plan.\nGoal: \nDeadline: \nConstraints: '],
-    ['✎', 'Write a draft', 'Find the right words and tone', 'Help me write a text.\nAudience: \nPurpose: \nTone: '],
-    ['▧', 'Create an image', 'Describe a scene and choose its format', 'Draw a peaceful landscape with green fields and warm evening light']
+    ['code', 'Work through code', 'Find a bug and understand the fix', 'Help me debug this code: explain the cause and propose a fix.\n\n'],
+    ['plan', 'Make a plan', 'Turn a goal into concrete steps', 'Help me make a plan.\nGoal: \nDeadline: \nConstraints: '],
+    ['write', 'Write a draft', 'Find the right words and tone', 'Help me write a text.\nAudience: \nPurpose: \nTone: '],
+    ['image', 'Create an image', 'Describe a scene and choose its format', 'Draw a peaceful landscape with green fields and warm evening light']
   ] : [
-    ['⌘', 'Разобрать код', 'Найти ошибку и понять исправление', 'Помоги найти ошибку в коде: объясни причину и предложи исправление.\n\n'],
-    ['◇', 'Составить план', 'Превратить цель в понятные шаги', 'Помоги составить план.\nЦель: \nСрок: \nОграничения: '],
-    ['✎', 'Написать текст', 'Подобрать формулировки и тон', 'Помоги написать текст.\nДля кого: \nЗадача: \nТон: '],
-    ['▧', 'Создать картинку', 'Описать сцену и выбрать формат', 'Нарисуй спокойный пейзаж с зелёными полями и мягким вечерним светом']
+    ['code', 'Разобрать код', 'Найти ошибку и понять исправление', 'Помоги найти ошибку в коде: объясни причину и предложи исправление.\n\n'],
+    ['plan', 'Составить план', 'Превратить цель в понятные шаги', 'Помоги составить план.\nЦель: \nСрок: \nОграничения: '],
+    ['write', 'Написать текст', 'Подобрать формулировки и тон', 'Помоги написать текст.\nДля кого: \nЗадача: \nТон: '],
+    ['image', 'Создать картинку', 'Описать сцену и выбрать формат', 'Нарисуй спокойный пейзаж с зелёными полями и мягким вечерним светом']
   ];
   for (const [icon, title, description, prompt] of items) {
-    const card = el('button', 'wcard welcome-card'); card.type = 'button';
-    card.append(el('span', 'wcard-ico', icon), el('b', 'welcome-card-title', title), el('small', 'welcome-card-copy', description));
+    const card = el('button', 'wcard welcome-card welcome-card--' + icon); card.type = 'button';
+    const symbol = el('span', 'wcard-ico'); symbol.appendChild(interfaceIcon(icon));
+    const arrow = el('span', 'wcard-arrow'); arrow.appendChild(interfaceIcon('arrow'));
+    card.append(symbol, arrow, el('b', 'welcome-card-title', title), el('small', 'welcome-card-copy', description));
     card.onclick = () => { usePrompt(prompt); syncComposerTools(); };
     cards.appendChild(card);
   }
@@ -2390,7 +2410,7 @@ async function openChat(id) {
     state.messages = j.chat.messages || [];
     await activateComposer(id, false);
     updatePlanUI(); renderTierSelect(); renderMessages(); renderChatList();
-    document.body.classList.remove('side-open');
+    closeHistoryPanel();
     return true;
   } catch (e) { toast(e.message || 'Нет связи с сервером'); return false; }
   finally { state.navigationBusy = false; lockComposerNavigation(false); }
@@ -2425,9 +2445,10 @@ function renderChatList() {
   const box = $('chatList');
   box.innerHTML = '';
   const filters = el('div', 'chat-filters');
-  [['all', 'Все'], ['pinned', '📌'], ['archived', 'Архив']].forEach(([key, label]) => {
+  [['all', uiLang === 'en' ? 'All' : 'Все'], ['pinned', uiLang === 'en' ? 'Pinned' : 'Закреплённые'], ['archived', uiLang === 'en' ? 'Archive' : 'Архив']].forEach(([key, label]) => {
     const b = el('button', 'chat-filter' + (chatFilter === key ? ' on' : ''), label);
     b.type = 'button';
+    b.setAttribute('aria-pressed', String(chatFilter === key));
     b.onclick = () => { chatFilter = key; renderChatList(); };
     filters.appendChild(b);
   });
@@ -2448,9 +2469,19 @@ function renderChatList() {
     if (folder) box.appendChild(el('div', 'chat-group-label', folder));
     for (const c of items) {
     const item = el('div', 'chat-item' + (c.id === state.currentId ? ' active' : '') + (c.pinned ? ' pinned' : ''));
-    const title = el('div', 'chat-title', (c.pinned ? '📌 ' : '') + (c.title || 'Без названия'));
+    const title = el('button', 'chat-title', (c.pinned ? '· ' : '') + (c.title || 'Без названия'));
+    title.type = 'button';
+    title.title = c.title || 'Без названия';
+    title.onclick = (event) => { event.stopPropagation(); openChat(c.id); closeHistoryPanel(); };
     if (c.tags && c.tags.length) title.appendChild(el('span', 'chat-tags', c.tags.map((t) => '#' + t).join(' ')));
     const tools = el('div', 'chat-tools');
+    const menu = el('details', 'chat-tools-menu');
+    const menuToggle = el('summary', 'chat-menu-toggle');
+    menuToggle.setAttribute('aria-label', uiLang === 'en' ? 'Chat actions' : 'Действия с чатом');
+    menuToggle.title = uiLang === 'en' ? 'Chat actions' : 'Действия с чатом';
+    menuToggle.appendChild(interfaceIcon('more'));
+    menu.append(menuToggle, tools);
+    menu.onclick = (event) => event.stopPropagation();
 
     const rename = el('button', 'chat-tool', '✎');
     rename.title = 'Переименовать чат';
@@ -2525,8 +2556,16 @@ function renderChatList() {
       try { await patchChat(c.id, { folder, tags: tagsRaw.split(',').map((t) => t.trim()).filter(Boolean) }); await loadChats(); } catch (_) { toast('Не удалось сохранить'); }
     };
     tools.append(pin, arch, org, rename, del);
-    item.append(title, tools);
-    item.onclick = () => { openChat(c.id); document.body.classList.remove('side-open'); };
+    for (const action of [pin, arch, org, rename, del]) {
+      const symbol = el('span', 'chat-action-symbol', action.textContent);
+      symbol.setAttribute('aria-hidden', 'true');
+      action.replaceChildren(symbol, el('span', null, action.title));
+      action.setAttribute('aria-label', action.title);
+      action.type = 'button';
+      action.addEventListener('click', () => { menu.open = false; }, { capture: true });
+    }
+    item.append(title, menu);
+    item.onclick = () => { openChat(c.id); closeHistoryPanel(); };
     box.appendChild(item);
     }
   }
@@ -3066,7 +3105,7 @@ on('mNew', () => newChat(false));
     $('agentModal').classList.add('hidden');
     $('vipModal').classList.add('hidden');
     $('authModal').classList.add('hidden');
-    document.body.classList.remove('side-open');
+    closeHistoryPanel();
   });
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (ui.theme === 'system') applyUi(); });
   tap('tierSelect', 'click', (e) => {

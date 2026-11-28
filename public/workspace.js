@@ -245,6 +245,7 @@ function initWorkspaceTools() {
   document.body.classList.toggle('sidebar-collapsed', Boolean(ui.sidebarCollapsed));
   syncHistoryPanel();
   window.matchMedia('(min-width: 1100px)').addEventListener('change', syncHistoryPanel);
+  initDialogFocusManagement();
   if ($('sidebarSearch')) $('sidebarSearch').setAttribute('aria-keyshortcuts', 'Control+K Meta+K');
   $('input').addEventListener('input', scheduleComposerDraft);
   $('input').addEventListener('input', syncComposerTools);
@@ -255,6 +256,132 @@ function initWorkspaceTools() {
     $('imageAspect').value = ui.imageAspect || 'square';
     $('imageAspect').onchange = () => { ui.imageAspect = $('imageAspect').value; saveUi(); };
   }
+}
+
+let dialogFocusManager = null;
+function initDialogFocusManagement() {
+  if (!dialogFocusManager) dialogFocusManager = createDialogFocusManager(document, window);
+}
+
+// Keep keyboard focus in the visible overlay without making the application's
+// ancestors inert: dialogs live inside the same app element as the chat.
+function createDialogFocusManager(doc, win) {
+  const records = new Map();
+  const desktop = win.matchMedia('(min-width: 1100px)');
+  const attributes = ['role', 'aria-modal', 'aria-labelledby', 'aria-label', 'tabindex'];
+  let active = null;
+  let syncing = false;
+  let lastFocused = doc.activeElement;
+  let titleSequence = 0;
+  const visible = (node) => Boolean(node && node.isConnected &&
+    !node.closest('[hidden], .hidden, [inert]') && node.getClientRects().length &&
+    !['hidden', 'collapse'].includes(win.getComputedStyle(node).visibility));
+  const focusable = (root) => [...root.querySelectorAll('a[href], button, input, textarea, select, summary, [tabindex]')]
+    .filter((node) => node.tabIndex >= 0 && !node.disabled && !node.matches(':disabled') && visible(node))
+    .map((node, order) => ({ node, order }))
+    .sort((a, b) => (a.node.tabIndex || Infinity) - (b.node.tabIndex || Infinity) || a.order - b.order)
+    .map((item) => item.node);
+  const focus = (node) => { if (node && visible(node)) node.focus({ preventScroll: true }); };
+  const initialFocus = (record) => {
+    const nodes = focusable(record.root);
+    return nodes.find((node) => node.hasAttribute('autofocus')) ||
+      nodes.find((node) => node.matches('input:not([type="checkbox"]):not([type="radio"]), textarea')) ||
+      nodes[0] || record.root;
+  };
+  const restoreAttributes = (record) => {
+    for (const name of attributes) {
+      const value = record.saved[name];
+      if (value === null) record.root.removeAttribute(name);
+      else record.root.setAttribute(name, value);
+    }
+  };
+  const returnTarget = (target, removed) => {
+    const visited = new Set();
+    while (target && !visited.has(target)) {
+      visited.add(target);
+      const previous = removed.find((record) => record.root.contains(target));
+      if (!previous) break;
+      target = previous.returnFocus;
+    }
+    return target;
+  };
+  function refresh(previousFocus) {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const roots = [...doc.querySelectorAll('.modal-back, .palette-back')].filter(visible);
+      const sidebar = doc.getElementById('sidebar');
+      if (!desktop.matches && doc.body.classList.contains('side-open') && visible(sidebar)) roots.push(sidebar);
+      const old = active;
+      const removed = [...records.values()].filter((record) => !roots.includes(record.root));
+      let opener = returnTarget(previousFocus || doc.activeElement, removed);
+      if (roots.some((root) => !records.has(root) && root.contains(opener))) opener = old && old.returnFocus;
+      for (const record of removed) { restoreAttributes(record); records.delete(record.root); }
+      for (const root of roots) {
+        if (records.has(root)) continue;
+        const saved = Object.fromEntries(attributes.map((name) => [name, root.getAttribute(name)]));
+        records.set(root, { root, saved, returnFocus: opener });
+        if (!['dialog', 'alertdialog'].includes(root.getAttribute('role'))) root.setAttribute('role', 'dialog');
+        if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1');
+        if (!root.hasAttribute('aria-labelledby') && !root.hasAttribute('aria-label')) {
+          const heading = root.querySelector('h1, h2, h3, .brand-title');
+          if (heading) {
+            if (!heading.id) heading.id = 'workspace-dialog-title-' + (++titleSequence);
+            root.setAttribute('aria-labelledby', heading.id);
+          } else root.setAttribute('aria-label', root.querySelector('input[aria-label]')?.getAttribute('aria-label') ||
+            (doc.documentElement.lang === 'en' ? 'Dialog' : 'Диалог'));
+        }
+      }
+      // Respect visual stacking (the search palette is above regular dialogs).
+      active = roots.map((root, order) => ({ record: records.get(root), order,
+        z: Number.parseInt(win.getComputedStyle(root).zIndex, 10) || 0 }))
+        .sort((a, b) => a.z - b.z || a.order - b.order).at(-1)?.record || null;
+      for (const record of records.values()) {
+        if (record === active) record.root.setAttribute('aria-modal', 'true');
+        else record.root.removeAttribute('aria-modal');
+      }
+      const target = old && removed.includes(old) ? returnTarget(old.returnFocus, removed) : null;
+      if (active) {
+        if (target && active.root.contains(target) && visible(target) && !target.disabled) focus(target);
+        else if (!active.root.contains(doc.activeElement)) focus(initialFocus(active));
+      } else if (old) {
+        focus(visible(target) && !target.disabled ? target : doc.getElementById('input'));
+      }
+    } finally { syncing = false; }
+  }
+  function onKeydown(event) {
+    if (event.key !== 'Tab') return;
+    refresh();
+    if (!active) return;
+    const nodes = focusable(active.root);
+    const at = nodes.indexOf(doc.activeElement);
+    if (!nodes.length || at < 0 || (event.shiftKey ? at === 0 : at === nodes.length - 1)) {
+      event.preventDefault();
+      focus(nodes.length ? nodes[event.shiftKey ? nodes.length - 1 : 0] : active.root);
+    }
+  }
+  function onFocusin(event) {
+    const previous = lastFocused;
+    lastFocused = event.target;
+    if (syncing) return;
+    refresh(previous);
+    if (active && !active.root.contains(event.target)) focus(initialFocus(active));
+  }
+  const observer = new win.MutationObserver(() => refresh());
+  const onMediaChange = () => refresh();
+  observer.observe(doc.body, { subtree: true, childList: true, attributes: true,
+    attributeFilter: ['class', 'hidden', 'style', 'open'] });
+  doc.addEventListener('keydown', onKeydown, true);
+  doc.addEventListener('focusin', onFocusin);
+  desktop.addEventListener('change', onMediaChange);
+  refresh();
+  return { refresh, destroy() {
+    observer.disconnect();
+    doc.removeEventListener('keydown', onKeydown, true);
+    doc.removeEventListener('focusin', onFocusin);
+    desktop.removeEventListener('change', onMediaChange);
+    for (const record of records.values()) restoreAttributes(record);
+  } };
 }
 
 function modelDisplayName(model) {

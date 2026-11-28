@@ -936,8 +936,12 @@ function updateCrumb() {
   }
 }
 
+let renderedChatId = null;
 function renderMessages() {
   const box = $('messages');
+  const renderedCount = box.querySelectorAll(':scope > .msg').length;
+  const animateFrom = renderedChatId === state.currentId || !renderedCount ? renderedCount : Infinity;
+  renderedChatId = state.currentId;
   box.innerHTML = '';
   updateCrumb();
   setStageEmpty(!state.messages.length);
@@ -946,7 +950,9 @@ function renderMessages() {
   for (const m of state.messages) {
     if (m.role === 'user' && !m.hidden) question = m.content;
     if (m.hidden) continue;
-    box.appendChild(messageNode(m, question));
+    const row = messageNode(m, question);
+    if (box.childElementCount < animateFrom) row.classList.add('msg-restored');
+    box.appendChild(row);
   }
   box.scrollTop = box.scrollHeight;
 }

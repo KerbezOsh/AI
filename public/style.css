@@ -1605,7 +1605,79 @@ html[data-theme='light'] .welcome-card--image .wcard-ico { color: #417a62; }
   .composer-hint { margin-top: 2px; }
   .messages, .stage.empty .messages { padding-top: 12px; padding-bottom: 8px; }
 }
+/* Short, consistent motion; redrawing conversation history does not replay it. */
+:root {
+  --motion-fast: 160ms;
+  --motion-base: 280ms;
+  --motion-enter: 380ms;
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes ui-reveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-dialog {
+  from { opacity: 0; transform: translateY(12px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-menu {
+  from { opacity: 0; transform: translateY(5px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .msg { animation: ui-reveal var(--motion-base) var(--ease-out) backwards; }
+  .msg.msg-restored, .msg-restored .model-tag, .msg-restored .msg-attach { animation: none; }
+  .welcome { animation: none; }
+  .welcome-mark, .welcome-kicker, .welcome .welcome-title, .welcome-sub, .welcome-card {
+    animation: ui-reveal var(--motion-enter) var(--ease-out) backwards;
+  }
+  .welcome-kicker { animation-delay: 30ms; }
+  .welcome .welcome-title { animation-delay: 60ms; }
+  .welcome-sub { animation-delay: 90ms; }
+  .welcome-card:nth-child(1) { animation-delay: 120ms; }
+  .welcome-card:nth-child(2) { animation-delay: 155ms; }
+  .welcome-card:nth-child(3) { animation-delay: 190ms; }
+  .welcome-card:nth-child(4) { animation-delay: 225ms; }
+  .modal-back, .palette-back { animation: fade-in var(--motion-base) var(--ease-out) backwards; }
+  .modal, .palette { animation: ui-dialog var(--motion-base) var(--ease-out) backwards; }
+  .tier-menu, .attach-menu {
+    transform-origin: bottom left;
+    animation: ui-menu 220ms var(--ease-out) backwards;
+  }
+  .tier-menu { transform-origin: bottom right; }
+  .composer-options[open] .composer-options-body,
+  .image-settings[open] .image-settings-row,
+  .chat-tools-menu[open] .chat-tools,
+  .sidebar-data[open] .sidebar-data-body { animation: ui-reveal 220ms var(--ease-out) backwards; }
+  .sidebar { transition: transform 320ms var(--ease-out), background-color var(--motion-base) ease; }
+  .composer-box { transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) ease, background-color var(--motion-base) ease; }
+  .primary, .secondary, .send, .stop, .tool, .tier-btn, .tb-btn, .rail-btn,
+  .new-chat, .sidebar-search, .side-settings, .chat-menu-toggle, .chat-tool,
+  .chat-filter, .palette-item, .mini, .chip, .welcome-card {
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease,
+      border-color var(--motion-fast) ease, box-shadow var(--motion-base) ease,
+      transform var(--motion-fast) var(--ease-out), filter var(--motion-fast) ease;
+  }
+  .chat-item { transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease; }
+  .wcard-arrow, .composer-options > summary::after, .image-settings > summary::before {
+    transition: opacity var(--motion-fast) ease, transform var(--motion-base) var(--ease-out);
+  }
+  .send:active, .stop:active, .tool:active, .tier-btn:active, .tb-btn:active,
+  .new-chat:active, .welcome-card:active { transform: scale(.97); }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1100px) {
+  .sidebar { transition: width 320ms var(--ease-out), flex-basis 320ms var(--ease-out),
+    padding-left 320ms var(--ease-out), padding-right 320ms var(--ease-out); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .send:hover, .new-chat:hover { transform: translateY(-1px); }
+  .send:active, .new-chat:active { transform: scale(.97); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .welcome-card, .wcard-arrow, .sidebar { transition: none; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
   .welcome-card:hover { transform: none; }
 }

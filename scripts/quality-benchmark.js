@@ -11,7 +11,7 @@ const path = require('node:path');
 const { modelGenerationPayload } = require('../lib/nim-reasoning');
 
 const DEFAULT_BASE = 'https://integrate.api.nvidia.com/v1';
-const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
+const DEFAULT_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 const MAX_ANSWER_CHARS = 16000;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const SYSTEM = 'Follow the requested output format exactly. Solve the task carefully. Return the answer only, without hidden reasoning, introductory text or Markdown unless explicitly requested.';

@@ -70,8 +70,8 @@ test('image API: screenshot request uses faithful translation with enhancement d
   const r = await app.post('/api/image', { prompt: fields, seed: 123 });
   assert.equal(r.status, 200);
   assert.equal(r.body.effectivePrompt, 'A landscape with beautiful fields.');
-  assert.equal(app.calls[0].payload.reasoning_effort, 'low');
-  assert.equal(app.calls[0].payload.chat_template_kwargs, undefined);
+  assert.equal(app.calls[0].payload.reasoning_effort, undefined);
+  assert.deepEqual(app.calls[0].payload.chat_template_kwargs, { enable_thinking: false });
   assert.ok(app.calls[0].payload.max_tokens >= 2048);
   for (const url of r.body.urls) {
     const u = new URL(url);

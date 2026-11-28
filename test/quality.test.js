@@ -55,6 +55,55 @@ const completion = (content, finish_reason = 'stop') => ({ ok: true, json: async
 const request = 'Реализуй функцию на JavaScript для безопасного чтения JSON с обработкой ошибок и объясни каждую часть решения.';
 const draft = 'Функция возвращает результат разбора или null при некорректной строке. ' + 'Она не меняет входные данные и обрабатывает исключение в одном месте. '.repeat(3) + '\n```javascript\nfunction parseJson(text) { try { return JSON.parse(text); } catch { return null; } }\n```';
 
+test('chat API: strict arithmetic and JSON wrapper corrections need no second model request', async () => {
+  for (const [text, answer, expected, kind] of [
+    ['Вычисли 2+2. Ответь только числом.', '5', '4', 'exact_arithmetic'],
+    ['Вычисли (18+6)/3*7-5. Ответь только числом.', '11', '51', 'exact_arithmetic'],
+    ['Вычисли 17 * 19. Ответь только числом.', 'Промежуточное 323. Итог: 322.', '323', 'exact_arithmetic'],
+    ['Верни только JSON без Markdown.', '```json\n{"ok":false,"count":0}\n```', '{"ok":false,"count":0}', 'json_fence']
+  ]) {
+    const h = harness({ replies: [sse(answer)] });
+    const response = await h.post({ text });
+    assert.equal(response.final.content, expected);
+    assert.equal(response.final.quality.localRepair, kind);
+    assert.equal(response.final.quality.issues, 0);
+    assert.equal(h.calls.length, 1);
+  }
+});
+
+test('chat API: a known syntax defect in a short JSON answer receives bounded anchored review', async () => {
+  const h = harness({ replies: [sse('{"ok":true,}'), completion(JSON.stringify({ edits: [{ oldText: 'true,}', newText: 'true}', reason: 'JSON disallows a trailing comma before a closing brace.' }] }))] });
+  const response = await h.post({ text: 'Верни только JSON.' });
+  assert.equal(response.final.content, '{"ok":true}');
+  assert.equal(response.final.quality.reviewed, true);
+  assert.equal(response.final.quality.revised, true);
+  assert.equal(response.final.quality.issues, 0);
+  assert.equal(h.calls.length, 2);
+});
+
+test('chat API: incomplete streams are marked and cannot overwrite an existing answer on retry', async () => {
+  const incomplete = () => new Response('data: ' + JSON.stringify({ choices: [{ delta: { content: 'Неполный ответ' } }] }) + '\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  const normal = harness({ replies: [incomplete()] });
+  const result = await normal.post({ text: 'Расскажи о тестировании' });
+  assert.equal(result.final.quality.truncated, true);
+  assert.equal(result.final.quality.incompleteReason, 'eof');
+  const messages = [{ role: 'user', content: 'Расскажи о тестировании' }, { role: 'assistant', content: 'Прежний полный ответ' }];
+  const retry = harness({ replies: [incomplete()], messages });
+  const response = await retry.post({ text: messages[0].content, regen: true });
+  assert.ok(response.events.some((event) => /Предыдущий ответ сохранён/.test(event.error || '')));
+  for (const saved of retry.saves.filter((save) => save.name === 'chats')) assert.equal(saved.value[0].messages.at(-1).content, messages[1].content);
+  assert.equal(retry.calls.length, 1);
+});
+
+test('chat API: explicit fenced-JSON output is not misdiagnosed as a strict bare-JSON defect', async () => {
+  const content = '```json\n{"ok":true}\n```';
+  const h = harness({ replies: [sse(content)] });
+  const response = await h.post({ text: 'Верни только JSON в блоке кода Markdown.' });
+  assert.equal(response.final.content, content);
+  assert.equal(response.final.quality.issues, 0);
+  assert.equal(h.calls.length, 1);
+});
+
 test('quality prompts: concise, task-faithful and free from stack-forcing or refusal demonstrations', () => {
   assert.ok(quality.BASE_PROMPT.length < 2500);
   assert.doesNotMatch(quality.BASE_PROMPT, /OpenProcess|RAT|стилер|отказ запрещён|Всё остальное можно|GPT|Opus/);

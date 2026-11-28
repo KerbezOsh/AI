@@ -100,6 +100,10 @@ test('workspace review status: incomplete review and truncation never claim a co
   assert.equal(bubble.note.textContent, 'Ответ уточнён после проверки');
   h.api.showQualityStatus(bubble, { stage: 'done', reviewed: true, truncated: true });
   assert.match(bubble.note.textContent, /лимит ответа/);
+  h.api.showQualityStatus(bubble, { stage: 'done', truncated: true, incompleteReason: 'network' });
+  assert.match(bubble.note.textContent, /оборвался/);
+  h.api.showQualityStatus(bubble, { stage: 'done', localRepair: 'exact_arithmetic', checks: 1 });
+  assert.match(bubble.note.textContent, /калькулятором/);
   h.api.showQualityStatus(bubble, { stage: 'done', reviewed: true, issues: 1, warnings: ['Syntax issue'] });
   assert.match(bubble.note.textContent, /возможные ошибки/);
   assert.equal(bubble.note.title, 'Syntax issue');

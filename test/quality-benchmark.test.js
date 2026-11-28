@@ -43,7 +43,7 @@ test('quality smoke: explicit live mode and small request/time/token budgets are
   assert.equal(options.live, false);
   assert.equal(options.limit, 8);
   assert.deepEqual(selectTasks(parseArgs(['--tasks', 'json-types,math-percent', '--limit', '1'])).map((task) => task.id), ['json-types']);
-  for (const args of [['--limit', '9'], ['--timeout-ms', '30001'], ['--budget-ms', '180001'], ['--max-tokens', '1025'], ['--live', '--dry'], ['--tasks', 'missing'], ['--tasks', 'json-types,json-types'], ['--key', 'secret']]) {
+  for (const args of [['--limit', '9'], ['--timeout-ms', '30001'], ['--budget-ms', '180001'], ['--max-tokens', '4097'], ['--live', '--dry'], ['--tasks', 'missing'], ['--tasks', 'json-types,json-types'], ['--key', 'secret']]) {
     assert.throws(() => parseArgs(args));
   }
 });
@@ -82,7 +82,7 @@ test('quality smoke: live requests preserve multi-turn context, stay bounded and
   assert.equal(calls[0].request.headers.Authorization, 'Bearer do-not-log-this-secret');
   assert.equal(calls[0].payload.max_tokens, 128);
   assert.equal(calls[0].payload.stream, false);
-  assert.equal(calls[0].payload.chat_template_kwargs.thinking, false);
+  assert.equal(calls[0].payload.chat_template_kwargs, undefined);
   const output = JSON.stringify(report);
   assert.equal(output.includes(config.apiKey), false);
   assert.equal(output.includes('function add'), false, 'raw generated code must not be logged');
@@ -144,7 +144,7 @@ test('quality smoke: default CLI is offline and reports fixture checks rather th
   assert.equal(result.stdout.includes('must-not-appear-in-output'), false);
 });
 
-test('quality smoke: MiniMax M3 thinking is disabled with its model-specific option and actual model is reported', async () => {
+test('quality smoke: MiniMax M3.1 uses the same low reasoning setting as the app and reports the actual model', async () => {
   let payload;
   const report = await runLive(parseArgs(['--live', '--limit', '1']), {
     apiKey: 'test-key', model: 'minimaxai/minimax-m3.1', base: 'https://example.test/v1'
@@ -152,7 +152,8 @@ test('quality smoke: MiniMax M3 thinking is disabled with its model-specific opt
     payload = JSON.parse(options.body);
     return response(TASKS[0].good, { model: 'minimaxai/minimax-m3.1-flash' });
   } });
-  assert.deepEqual(payload.chat_template_kwargs, { thinking_mode: 'disabled' });
+  assert.equal(payload.chat_template_kwargs, undefined);
+  assert.equal(payload.reasoning_effort, 'low');
   assert.equal(report.rows[0].model, 'minimaxai/minimax-m3.1-flash');
   assert.deepEqual(report.actualModels, ['minimaxai/minimax-m3.1-flash']);
 });

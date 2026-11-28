@@ -28,7 +28,7 @@
 <link rel='apple-touch-icon' href='/icon-192.png'>
 <meta name='apple-mobile-web-app-capable' content='yes'>
 <meta name='apple-mobile-web-app-title' content='photonnAI'>
-<link rel='stylesheet' href='/style.css?v=48'>
+<link rel='stylesheet' href='/style.css?v=49'>
 <script>
   // Тему ставим до первой отрисовки, иначе при светлой теме экран мигает чёрным.
   try {
@@ -392,7 +392,7 @@
 (function () {
   if ('caches' in window) {
     caches.keys().then(function (ks) {
-      ks.forEach(function (k) { if (k.indexOf('photonn-v') === 0 && k !== 'photonn-v48') caches.delete(k); });
+      ks.forEach(function (k) { if (k.indexOf('photonn-v') === 0 && k !== 'photonn-v49') caches.delete(k); });
     }).catch(function () {});
   }
   if ('serviceWorker' in navigator) {
@@ -402,8 +402,8 @@
   }
 })();
 </script>
-<script src='/drafts.js?v=48'></script>
-<script src='/workspace.js?v=48'></script>
-<script src='/app.js?v=48'></script>
+<script src='/drafts.js?v=49'></script>
+<script src='/workspace.js?v=49'></script>
+<script src='/app.js?v=49'></script>
 </body>
 </html>

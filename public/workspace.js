@@ -291,8 +291,11 @@ function showQualityStatus(bubble, quality) {
     note.textContent = uiLang === 'en' ? 'Additional review…' : 'Дополнительная проверка…';
     setSessionStatus('reviewing');
   } else if (quality.stage === 'done') {
-    if (quality.truncated) note.textContent = uiLang === 'en' ? 'The model reached its answer limit' : 'Достигнут лимит ответа модели';
+    if (quality.incompleteReason) note.textContent = uiLang === 'en' ? 'The response was interrupted; please retry' : 'Ответ оборвался; попробуй повторить запрос';
+    else if (quality.truncated) note.textContent = uiLang === 'en' ? 'The model reached its answer limit' : 'Достигнут лимит ответа модели';
     else if (quality.issues > 0) note.textContent = uiLang === 'en' ? 'Limited checks found possible issues' : 'Ограниченная проверка нашла возможные ошибки';
+    else if (quality.localRepair === 'exact_arithmetic') note.textContent = uiLang === 'en' ? 'Arithmetic checked by a calculator' : 'Арифметика проверена калькулятором';
+    else if (quality.localRepair === 'json_fence') note.textContent = uiLang === 'en' ? 'JSON format corrected' : 'Формат JSON исправлен';
     else if (quality.reviewed) note.textContent = quality.revised
       ? (uiLang === 'en' ? 'Answer refined after review' : 'Ответ уточнён после проверки')
       : (uiLang === 'en' ? 'Additional review completed' : 'Дополнительная проверка завершена');

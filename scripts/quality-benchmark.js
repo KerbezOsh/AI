@@ -8,6 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { modelGenerationPayload } = require('../lib/nim-reasoning');
 
 const DEFAULT_BASE = 'https://integrate.api.nvidia.com/v1';
 const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
@@ -135,7 +136,7 @@ function parseArgs(argv) {
     if (arg === '--limit') options.limit = integerOption(value, 1, TASKS.length);
     if (arg === '--timeout-ms') options.timeoutMs = integerOption(value, 250, 30000);
     if (arg === '--budget-ms') options.budgetMs = integerOption(value, 250, 180000);
-    if (arg === '--max-tokens') options.maxTokens = integerOption(value, 64, 1024);
+    if (arg === '--max-tokens') options.maxTokens = integerOption(value, 64, 4096);
     if (arg === '--tasks') {
       options.taskIds = value.split(',');
       if (new Set(options.taskIds).size !== options.taskIds.length || options.taskIds.some((id) => !TASKS.some((task) => task.id === id))) throw benchmarkError('UNKNOWN_OR_DUPLICATE_TASK');
@@ -204,9 +205,9 @@ async function requestAnswer(task, options, config, fetcher, timeoutMs) {
     const response = await fetcher(config.base + '/chat/completions', {
       method: 'POST', signal: controller.signal,
       headers: { Authorization: 'Bearer ' + config.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ model: config.model, messages: [{ role: 'system', content: SYSTEM }].concat(task.messages),
+      body: JSON.stringify(modelGenerationPayload(config.model, { model: config.model, messages: [{ role: 'system', content: SYSTEM }].concat(task.messages),
         max_tokens: options.maxTokens, temperature: 0, top_p: 0.95,
-        chat_template_kwargs: /^minimaxai\/minimax-m3(?:[.-]|$)/i.test(config.model) ? { thinking_mode: 'disabled' } : { thinking: false }, stream: false })
+        stream: false }, { thinking: false }))
     });
     if (!response.ok) {
       if (response.body && response.body.cancel) response.body.cancel().catch(() => {});
@@ -266,7 +267,7 @@ Default: offline positive/negative checker fixtures; no credentials or network.
 --limit 1..8           Limit selected tasks; default 8.
 --timeout-ms 250..30000  Per-request timeout including reading the response; default 15000.
 --budget-ms 250..180000 Total wall-time budget; default 90000.
---max-tokens 64..1024  Completion cap per request; default 768.
+--max-tokens 64..4096  Completion cap per request; default 768; allow room for reasoning.
 --output path          Explicit JSON output path; otherwise prints only to stdout.
 Credentials: NVIDIA_API_KEY, or the existing data/key.json credential only.
 No chat/history files are read or written. Raw model answers and credentials are not logged.
